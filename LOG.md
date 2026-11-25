@@ -12,7 +12,15 @@ Template:
 - Next:
 ```
 
+## 2026-11-25
+- Done: Research for a pre-Grok "note-worthy" filter (nothing built into the writer yet). Parsed all 9 run logs into 298 unique researched posts (164 NO NOTE NEEDED, 22 NOT ENOUGH EVIDENCE, 73 noted, 39 blocked). Looked at the public Community Notes snapshot in ~/code/community-notes-eval (2026-09-28: 3.12M notes, 3.33M statuses, 235M ratings): it has note text, status and ratings but only a tweetId, no post text.
+- Results / numbers: Public data, 2026 posts: about 10% have a note rated Currently Rated Helpful; 1 note on the post 8%, 2 notes 15%, 3+ notes ~20%; media posts 19% vs 10%. Cross-validated logistic regression on our own 298 posts (TF-IDF and hand features) is at chance (AUC 0.42 to 0.58), so a text-only classifier trained on our own logs does not work yet. Fetched pool of 95: 75 posts have note-request suggestions (mean 2), 52 have source links; request count alone is also weak (AUC 0.54 to 0.56 on 65 labelled posts).
+- Next: cheap LLM triage call (no web search) before Grok; build a bigger labelled set from the public snapshot (hydrate post text) for a supervised model.
+
 ## 2026-11-24
+- Done (evening): Prompt v4 in `src/note_writer/write_note.py`: one claim per note, first sentence repeats the post's claim, every claim must be stated on the linked page, 120-200 characters, decline judgement-call claims, softer wording for "No credible reports". `src/validate_note.py` now rejects hedging words (appears, seems, likely, possibly, reportedly, unverified, may be). Rewrite prompt asks for the post's own words and no background.
+- Results / numbers: Dry run (88 posts, $6.22, nothing submitted): 30 drafts, 13 scored 0 or higher (43%), 12 below -1.0, 1 `evaluate_note` error. Previous live runs 6 and 7: 30% and 38% at 0 or higher. Small sample, weak signal. A "No credible reports" phrase ban was tested against the 55 notes and dropped: 3 High, 3 Medium, no signal.
+- Done: ROADMAP.md rewritten to current state; progress page now reads live data (update on request).
 - Done: Submission with the evaluator gate: `main.py --num-posts 60 --concurrency 4`. 59 fetched, 13 skipped (noted), 22 skipped (declined), 24 researched -> 8 notes submitted, 12 NO NOTE NEEDED, 1 NOT ENOUGH EVIDENCE, 3 failed with xAI 429 "model at capacity" (not cached, will be retried). Log in `logs/submit-2026-11-24.log`.
 - Results / numbers: $1.31 for 24 posts ($0.055 per post). Pre-submit scores 0.87, 0.59, 0.31, 0.22 (all came back High) and -0.44, -0.84, -1.45, -1.55 (all came back Medium): calibration held 8/8. Totals over 21 notes: ClaimOpinion High 8 / Medium 11 / Low 2 (38% High, 10% Low), UrlValidity and HarassmentAbuse High 21/21.
 - Blockers: xAI capacity errors; `llm_util.py` has no retry.
