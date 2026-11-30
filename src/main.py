@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import List
 
@@ -37,17 +38,34 @@ def _check_setup() -> None:
         sys.exit("xurl is not installed, or its folder is not on your PATH. See step A.1 of the README.")
 
 
+class NoteLimit:
+    """Stop submitting after `max_notes` notes (None = no limit). Submissions are serialized under the lock."""
+
+    def __init__(self, max_notes: int | None):
+        self.max_notes = max_notes
+        self.submitted = 0
+        self.lock = threading.Lock()
+
+    def reached(self) -> bool:
+        return self.max_notes is not None and self.submitted >= self.max_notes
+
+
 def _worker(
     post_with_context: PostWithContext,
     dry_run: bool = False,
     test_mode: bool = True,
     out_path: str | None = None,
     refusals: dict | None = None,
+    limit: NoteLimit | None = None,
 ):
     """
     Fetch and try to write and submit a note for one post.
     If `dry_run` is True, do not submit notes to the API, just print them to the console.
     """
+    limit = limit or NoteLimit(None)
+    if limit.reached():  # before any Grok call
+        print(f"Note limit reached, not researching post {post_with_context.post.post_id}")
+        return
     note_result: NoteResult = research_post_and_write_note(post_with_context)
 
     log_strings: List[str] = ["-" * 20, f"Post: {post_with_context.post.post_id}", "-" * 20]
@@ -79,13 +97,19 @@ def _worker(
 
     if note_result.note is not None and not dry_run:
         try:
-            response = submit_note(
-                note=note_result.note,
-                test_mode=test_mode,
-                verbose_if_failed=False,
-            )
-            note_id = response["data"]["id"]
-            log_strings.append(f"\n*SUCCESSFULLY SUBMITTED NOTE*\nNote ID: {note_id}\n")
+            with limit.lock:
+                if limit.reached():
+                    log_strings.append("\n*NOT SUBMITTED:* note limit reached\n")
+                else:
+                    # Count the attempt first: a failed call may still have created the note.
+                    limit.submitted += 1
+                    response = submit_note(
+                        note=note_result.note,
+                        test_mode=test_mode,
+                        verbose_if_failed=False,
+                    )
+                    note_id = response["data"]["id"]
+                    log_strings.append(f"\n*SUCCESSFULLY SUBMITTED NOTE*\nNote ID: {note_id}\n")
         except Exception as e:
             log_strings.append(
                 "\n*ERROR SUBMITTING NOTE* (if it says a note already exists, we already wrote a note "
@@ -121,6 +145,7 @@ def main(
     test_mode: bool = True,
     out_path: str | None = None,
     recheck_refusals: bool = False,
+    max_notes: int | None = None,
 ):
     """
     Get up to `num_posts` recent posts eligible for notes and write notes for them.
@@ -159,18 +184,19 @@ def main(
         print("No posts to process.")
         return
 
+    limit = NoteLimit(max_notes)
     try:
         if concurrency > 1:
             with ThreadPoolExecutor(max_workers=concurrency) as executor:
                 futures = [
-                    executor.submit(_worker, post, dry_run, test_mode, out_path, refusals)
+                    executor.submit(_worker, post, dry_run, test_mode, out_path, refusals, limit)
                     for post in eligible_posts
                 ]
                 for future in futures:
                     future.result()
         else:
             for post in eligible_posts:
-                _worker(post, dry_run, test_mode, out_path, refusals)
+                _worker(post, dry_run, test_mode, out_path, refusals, limit)
     finally:
         if refusals is not None:
             refusal_cache.save(refusals)
@@ -224,6 +250,12 @@ if __name__ == "__main__":
         action="store_true",
         help="Research posts again even if Grok declined them recently (ignores refusals.json)",
     )
+    parser.add_argument(
+        "--max-notes",
+        type=int,
+        default=None,
+        help="Stop submitting after this many submission attempts in this run (daily caps)",
+    )
     args = parser.parse_args()
     if args.mock:
         os.environ["MOCK_GROK"] = "true"
@@ -240,4 +272,5 @@ if __name__ == "__main__":
         test_mode=os.getenv("TEST_MODE", "true").strip().lower() != "false",
         out_path=args.out,
         recheck_refusals=args.recheck_refusals,
+        max_notes=args.max_notes,
     )
