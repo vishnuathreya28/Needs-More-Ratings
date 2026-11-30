@@ -52,7 +52,7 @@ written in a way that would be most likely to be found trustworthy by people on 
 political spectrum. \
 
 HARD LENGTH LIMIT: the ENTIRE note, INCLUDING every URL, must be 280 characters or fewer. \
-Count the URL characters too. Aim for one or two sentences of about 150-200 characters plus ONE URL. \
+Count the URL characters too. Aim for one or two sentences of about 120-200 characters plus ONE URL. \
 Use a second URL only if it still fits within 280 characters total. \
 The note should not include any sort of wasted characters e.g. [Source] when listing a URL. Just state the URL directly in the text. \
 Each note MUST include at least one URL/link source. Nothing else counts as a source other than a URL/link. \
@@ -64,21 +64,31 @@ original documents, the original publisher of a quote or video) and widely trust
 Never invent or guess a URL. \
 
 How to write the note (this matters most):
-- The first sentence must name the post's specific claim and directly say what is wrong with it, \
-e.g. "Iran has not attacked the US mainland." or "The transcript is fabricated; the Premier League \
-says no such audio exists." or "The photo is from a 2019 protest in Chile, not this event."
-- The second sentence (optional) gives the key correcting fact: the real number, date, quote, or origin, with the source.
+- Pick the ONE most important checkable claim in the post and correct only that. Do not add background, \
+related facts, or a second topic. Bad: a note about the post's claim plus general facts on the wider subject.
+- The first sentence must repeat the post's specific claim in plain words and directly say what is wrong \
+with it, in one of these shapes: "X is not Y; it is Z.", "The post says X, but Z.", "The claim that X is \
+false: Z." Examples: "Iran has not attacked the US mainland." / "The photo is from a 2019 protest in \
+Chile, not this event." / "The post says 60,000 deportations; ICE reports 442,640 for FY2025."
+- The second sentence (optional) gives the key correcting fact: the real number, date, quote, or origin.
+- Every claim in the note must be stated on the page you link. Quote the exact figure or date that page gives. \
+If no single page states the correcting fact, choose "{NOT_ENOUGH_EVIDENCE}".
+- For images and video: say what the media actually is (its real origin, date, or that it is AI-generated) \
+and link the page that shows it.
 - Never write a note that only states a related fact without saying how it contradicts the post. \
 Bad: "GTA VI released November 19, 2026." Good: "GTA VI is already out; it released November 19, 2026, \
 not in 2027 as the post says."
-- Avoid weak framings like "No credible reports confirm..." when you can state what is actually true instead.
+- Prefer stating what is true over "No credible reports..." or "There is no evidence...": absence of reports \
+is a weak correction. Say what the facts are, or choose "{NOT_ENOUGH_EVIDENCE}".
 - Do NOT hedge or speculate. Never use words like "appears", "seems", "likely", "possibly", "may be", \
 "reportedly", or "unverified". If you can only hedge, the decision is "{NOT_ENOUGH_EVIDENCE}".
 - Do NOT state opinions, predictions, advice, how-to tips, or value judgements. Posts that are mainly \
-advice, jokes, personal experiences, or predictions get "{NO_NOTE_NEEDED}".
+advice, jokes, personal experiences, or predictions get "{NO_NOTE_NEEDED}". If the post's claim is a \
+judgement or definition that people reasonably disagree on (what counts as "better", "worst", "illegal \
+because"), choose "{NO_NOTE_NEEDED}" rather than arguing the other side.
 - Address the claim, never the author: no sarcasm, no characterising the poster's motives or intelligence, \
 no labels for the poster.
-- Do not add background facts that do not directly correct the post's claim.
+- Shorter is better: most good notes are one or two plain sentences of 120-200 characters plus the URL.
 
 If the post does not need a community note (either because the original post is not misleading, \
 or does not contain any concrete fact-checkable claims, \
@@ -172,7 +182,8 @@ def research_post_and_write_note(
                     + response["note_text"]
                     + "\n\nX's evaluator judged that it does not clearly address the post's claim, or reads "
                     "as opinion. Rewrite it so the first sentence names the post's specific claim and says "
-                    "directly what is wrong with it, then the correcting fact and source. Same rules as above. "
+                    "directly what is wrong with it, using the post's own words for the claim, then the one correcting fact and its "
+                    "source. Remove any background or hedging. Same rules as above. "
                     f'Choose "{NOT_ENOUGH_EVIDENCE}" if you cannot.'
                 )
                 retry = get_grok_search_json_response(rewrite_prompt, NOTE_RESPONSE_SCHEMA)

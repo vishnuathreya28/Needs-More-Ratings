@@ -20,6 +20,7 @@ from data_models import MisleadingTag
 URL_RE = re.compile(r"https?://\S+")
 MAX_CHARS = 280
 BANNED_PREFIXES = ("community note:", "note:")
+HEDGE_RE = re.compile(r"\b(appears?|seems?|likely|possibly|reportedly|unverified|may be)\b", re.IGNORECASE)
 
 
 def _has_emoji(text: str) -> bool:
@@ -74,6 +75,10 @@ def validate(note_text: str, tags: list[str], check_urls: bool = False) -> list[
         problems.append("starts with a 'Community Note:'-style prefix")
     if "[source]" in text.lower():
         problems.append("contains '[Source]' filler")
+    low = URL_RE.sub("", text).lower()
+    hedge = HEDGE_RE.search(low)
+    if hedge:
+        problems.append(f"hedging word '{hedge.group(0)}'")
     if not tags:
         problems.append("no misleading tags")
     valid = {t.value for t in MisleadingTag}
