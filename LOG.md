@@ -12,6 +12,10 @@ Template:
 - Next:
 ```
 
+## 2026-11-30
+- Done: Run 8, first submitting run with prompt v4 (test mode): `main.py --num-posts 50 --concurrency 4`. 49 fetched, 0 skipped, 49 researched -> 5 notes submitted, 34 NO NOTE NEEDED, 2 NOT ENOUGH EVIDENCE, 8 drafts blocked (6 below the -1.0 cutoff, 2 over 280 chars). Log in `logs/submit-2026-11-30.log`.
+- Results / numbers: $2.90 for 49 posts (60 calls, $0.059 per post). Pre-scores 0.91, 0.91, 0.39 came back High; -0.40 and -0.52 came back Medium. Totals over 60 notes; latest-50 window: ClaimOpinion High 24 / Medium 26 / Low 0 (48% High), UrlValidity High 49/50, HarassmentAbuse High 50/50. All bars met.
+
 ## 2026-11-25
 - Done: Research for a pre-Grok "note-worthy" filter (nothing built into the writer yet). Parsed all 9 run logs into 298 unique researched posts (164 NO NOTE NEEDED, 22 NOT ENOUGH EVIDENCE, 73 noted, 39 blocked). Looked at the public Community Notes snapshot in ~/code/community-notes-eval (2026-09-28: 3.12M notes, 3.33M statuses, 235M ratings): it has note text, status and ratings but only a tweetId, no post text.
 - Results / numbers: Public data, 2026 posts: about 10% have a note rated Currently Rated Helpful; 1 note on the post 8%, 2 notes 15%, 3+ notes ~20%; media posts 19% vs 10%. Cross-validated logistic regression on our own 298 posts (TF-IDF and hand features) is at chance (AUC 0.42 to 0.58), so a text-only classifier trained on our own logs does not work yet. Fetched pool of 95: 75 posts have note-request suggestions (mean 2), 52 have source links; request count alone is also weak (AUC 0.54 to 0.56 on 65 labelled posts).
