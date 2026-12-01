@@ -15,3 +15,5 @@ refusals.json
 notes*.jsonl
 logs/
 *.log
+drafts.json
+.daily_run.lock

@@ -49,19 +49,19 @@ Ranking is the number of notes rated "Currently Rated Helpful" during official s
 4. ClaimOpinion gate (`POST /2/evaluate_note`): below 0 gets one rewrite, below -1.0 is blocked.
 5. Link-support check (`src/note_writer/support_check.py`): blocks unreadable, off-topic or non-contradicting sources.
 6. With `--max-notes N`, every post is drafted first and the best N drafts are submitted (`src/ranking.py`). The weights are guesses, not fitted to ratings.
-7. Submission stops when X reports the daily limit.
+7. Submission stops when X reports the daily limit. Drafts that did not make the cut are kept for 36 hours and ranked again on the next run without being researched again.
 
 ## Next steps
 
 ### Now
 - [ ] About 3 Dec: `uv run src/check_public_ratings.py`. If notes have a status, read why Not Helpful ones failed. `--ratings` counts ratings (slow, large).
-- [ ] Unattended daily run: works out its own slots, keeps unused drafts, has a spend limit. In progress.
+- [x] Unattended daily run (`uv run src/daily_run.py`, built 1 Dec): works out its own free slots, keeps unused drafts for the next run (`drafts.json`), stops at a Grok budget ($12 by default), runs one copy at a time. The scheduler file `deploy/com.needsmoreratings.daily.plist` is **not installed**.
 
 ### Before 12 Dec
 - [ ] Confirm `wsdmcup2027` has access to the repo.
 - [ ] Rotate the xAI key and update `.env`.
 - [ ] Redeem the X API voucher.
-- [ ] Decide where the daily run lives: this Mac (only runs while it is on) or GitHub Actions (needs five secrets and has no saved state).
+- [ ] Install the daily schedule from 12 Dec (instructions in the plist file). It lives on this Mac and only runs while it is on; GitHub Actions would need five secrets and has no saved state, so every run would research the same posts again.
 
 ### Quality work
 - [ ] Pass `note_request_suggestions` and `suggested_source_links_with_counts` to Grok as untrusted hints. Both are parsed but unused.

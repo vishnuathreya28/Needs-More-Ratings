@@ -19,6 +19,9 @@ Template:
 - Results / numbers: 10 live notes, all needs_more_ratings. X refused the 11th note inside 24 hours (8 sent 19:46-20:10Z on 11/30, 2 today by 18:46Z), so the limit looks like 10 per rolling 24 hours.
 - Done: `main.py` now stops the run when X returns the daily limit error (tested with stubs).
 - Done: Added `src/ranking.py` (a capped run drafts every post, then submits the best drafts), source trust (1 to 5) in the link-support check, `src/check_public_ratings.py`, and rewrote ROADMAP.md to the current state. A queued 12:15 run was cancelled before it started, to look at effectiveness first.
+- Done: Unattended daily run `src/daily_run.py`: works out free slots (10 per rolling 24 hours; at most 19 notes in total before 12 Dec), drafts and ranks, submits the best, keeps the rest in `drafts.json` (36 hours), stops at a Grok budget (default $12), one copy at a time. `main.py` takes `--budget-usd`. Scheduler file `deploy/com.needsmoreratings.daily.plist` written, not installed.
+- Done: Fixed a bug of mine in the new paging: asking for 40 posts made a second request that X answered with 401 (it dislikes next_token after a short page). One request is used up to 100 posts; paging only above that. `run_xurl` now retries 429 and 5xx (never the note POST).
+- Results / numbers: Real dry run (40 posts, $1.50 budget, nothing submitted): 25 posts researched, 3 drafts passed all checks (rank 2.04, 1.02, 0.41), 4 blocked below the cutoff; the 3 drafts were saved for the next run. Stub tests cover the slot arithmetic, ranking, saved drafts, budget stop.
 - Results / numbers: Live yield about 4% of researched posts become a note (253 posts, 10 live notes, $14.70); test runs about 23%. No ratings yet; X's 1 Dec public data ends 2026-11-29, before our notes. Brad Miller confirmed admission and acknowledged the live notes.
 
 ## 2026-11-30

@@ -140,18 +140,17 @@ def get_posts_eligible_for_notes(
     Returns:
         A list of `Post` objects.
     """
-    # The API returns at most 100 posts per page, so follow next_token until we have max_results.
+    # One request covers up to 100 posts, and it may return a few fewer than asked. For more, follow next_token with
+    # full pages of 100: X answered 401 to a next_token request made after a smaller page (seen 2026-12-01).
     posts: Dict[str, PostWithContext] = {}
     token = None
     while len(posts) < max_results:
-        # Later pages are requested at full size (a small last page was rejected on 2026-12-01).
-        page_size = 100 if max_results > 100 else max_results
-        resp = _fetch_posts_eligible_for_notes(page_size, test_mode, token)
+        resp = _fetch_posts_eligible_for_notes(min(max_results, 100), test_mode, token)
         before = len(posts)
         if resp.get("data"):
             for item in _parse_posts_eligible_response(resp):
                 posts.setdefault(item.post.post_id, item)
         token = (resp.get("meta") or {}).get("next_token")
-        if not token or len(posts) == before:
+        if max_results <= 100 or not token or len(posts) == before:
             break
     return list(posts.values())[:max_results]

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Runs src/daily_run.py once a day at 09:00 Mac time. NOT installed; installing it makes the writer publish live notes
+  every day on its own. When you want that (from 12 Dec 2026):
+
+    cp deploy/com.needsmoreratings.daily.plist ~/Library/LaunchAgents/
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.needsmoreratings.daily.plist
+
+  To stop it:  launchctl bootout gui/$(id -u)/com.needsmoreratings.daily
+  A run missed while the Mac is asleep happens when it wakes. The Mac must be on and logged in. Output goes to
+  logs/daily.log. The script limits itself (daily limit, Grok budget, one copy at a time).
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.needsmoreratings.daily</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/uv</string>
+    <string>run</string>
+    <string>src/daily_run.py</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/vishnuathreya/Documents/Needs-More-Ratings</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>9</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Users/vishnuathreya/Documents/Needs-More-Ratings/logs/daily.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/vishnuathreya/Documents/Needs-More-Ratings/logs/daily.log</string>
+</dict>
+</plist>
