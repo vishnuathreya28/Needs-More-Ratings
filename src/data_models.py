@@ -62,4 +62,5 @@ class NoteResult(BaseModel):
     post: Optional[PostWithContext] = None
     context_description: Optional[str] = None
     blocked: bool = False  # a draft was written but held back by our own checks (remembered like a refusal)
+    source_trust: Optional[int] = None  # 1 to 5, from the link-support check; used for ranking only
     claim_opinion_score: Optional[float] = None  # from POST /2/evaluate_note, higher is better

@@ -8,7 +8,7 @@ from data_models import (
     ProposedMisleadingNote,
 )
 from note_writer.llm_util import get_grok_search_json_response
-from note_writer.support_check import support_problem
+from note_writer.support_check import check_support
 from validate_note import dead_link_problems, validate
 
 NO_NOTE_NEEDED = "NO NOTE NEEDED"
@@ -210,10 +210,11 @@ def research_post_and_write_note(
             context_description=post_with_context_description,
         )
 
+    source_trust = None
     if not _mock_mode():
         # Last, so only drafts that would be submitted cost a second Grok call.
         try:
-            unsupported = support_problem(post_with_context_description, response["note_text"])
+            unsupported, source_trust = check_support(post_with_context_description, response["note_text"])
         except Exception as e:
             return NoteResult(post=post_with_context, error=f"Support check failed, not submitting: {e}", context_description=post_with_context_description)
         if unsupported:
@@ -232,6 +233,7 @@ def research_post_and_write_note(
             misleading_tags=[MisleadingTag(tag) for tag in response["misleading_tags"]],
         ),
         claim_opinion_score=score,
+        source_trust=source_trust,
         context_description=post_with_context_description,
     )
 

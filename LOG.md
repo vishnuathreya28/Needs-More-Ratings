@@ -12,6 +12,15 @@ Template:
 - Next:
 ```
 
+## 2026-12-01
+- Done: Checked the 8 live notes before running: all needs_more_ratings. Public data dated 12/01 ends 2026-11-29, before our notes.
+- Done: `get_api_eligible_posts.py` now follows `next_token` (full pages of 100); a read-only request for 200 returned 200.
+- Done: Run 12, live: `main.py --num-posts 200 --concurrency 4 --max-notes 10`. 200 fetched, 50 skipped, 133 researched (17 more not researched after the 10th submission attempt) -> 2 notes submitted, 8 rejected by X (403, daily limit), 94 NO NOTE NEEDED, 8 NOT ENOUGH EVIDENCE, 21 blocked (10 ClaimOpinion, 9 link check, 2 length). $8.02. Log in `logs/live-2026-12-01.log`.
+- Results / numbers: 10 live notes, all needs_more_ratings. X refused the 11th note inside 24 hours (8 sent 19:46-20:10Z on 11/30, 2 today by 18:46Z), so the limit looks like 10 per rolling 24 hours.
+- Done: `main.py` now stops the run when X returns the daily limit error (tested with stubs).
+- Done: Added `src/ranking.py` (a capped run drafts every post, then submits the best drafts), source trust (1 to 5) in the link-support check, `src/check_public_ratings.py`, and rewrote ROADMAP.md to the current state. A queued 12:15 run was cancelled before it started, to look at effectiveness first.
+- Results / numbers: Live yield about 4% of researched posts become a note (253 posts, 10 live notes, $14.70); test runs about 23%. No ratings yet; X's 1 Dec public data ends 2026-11-29, before our notes. Brad Miller confirmed admission and acknowledged the live notes.
+
 ## 2026-11-30
 - Done: Run 8, first submitting run with prompt v4 (test mode): `main.py --num-posts 50 --concurrency 4`. 49 fetched, 0 skipped, 49 researched -> 5 notes submitted, 34 NO NOTE NEEDED, 2 NOT ENOUGH EVIDENCE, 8 drafts blocked (6 below the -1.0 cutoff, 2 over 280 chars). Log in `logs/submit-2026-11-30.log`.
 - Results / numbers: $2.90 for 49 posts (60 calls, $0.059 per post). Pre-scores 0.91, 0.91, 0.39 came back High; -0.40 and -0.52 came back Medium. Totals over 60 notes; latest-50 window: ClaimOpinion High 24 / Medium 26 / Low 0 (48% High), UrlValidity High 49/50, HarassmentAbuse High 50/50. All bars met.

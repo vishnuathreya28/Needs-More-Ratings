@@ -31,11 +31,12 @@ SUPPORT_SCHEMA = {
         "all_claims_stated": {"type": "boolean"},
         "contradicts_post": {"type": "boolean"},
         "quote": {"type": "string"},
+        "source_trust": {"type": "integer", "enum": [1, 2, 3, 4, 5]},
         "reason": {"type": "string"},
     },
     "required": [
         "page_read", "post_claim", "addresses_same_thing", "only_interested_party", "post_could_still_be_true",
-        "all_claims_stated", "contradicts_post", "quote", "reason",
+        "all_claims_stated", "contradicts_post", "quote", "reason", "source_trust",
     ],
     "additionalProperties": False,
 }
@@ -88,6 +89,7 @@ and neither does the absence of something from a page. Restating what the post s
 misleading. Related facts that leave the post's claim possible do not count.
 - quote: the shortest exact passage from the page that corrects the post, or "" if there is none.
 - reason: one sentence.
+- source_trust: how likely readers on both sides of the political spectrum are to trust the linked site(s) for this claim. 5 = primary or official record, or a major wire service; 4 = established mainstream outlet or major reference or fact-checker; 3 = smaller but established outlet; 2 = niche site, blog, company marketing or user-edited wiki; 1 = anonymous, partisan or content-farm site. This does not affect the other fields.
 
 POST:
 {post_description}
@@ -100,15 +102,22 @@ LINKED PAGE TEXT (JSON, by URL):
 """
 
 
-def support_problem(post_description: str, note_text: str) -> str | None:
-    """None if the linked page(s) back the note, otherwise why not. Raises if Grok cannot be reached."""
+def check_support(post_description: str, note_text: str) -> tuple[str | None, int | None]:
+    """
+    (problem, source_trust). problem is None if the linked page(s) back the note, otherwise why not.
+    Raises if Grok cannot be reached.
+    """
     pages = {u: page_text(u) for u in note_urls(note_text)}
     if not pages:
-        return "no source URL"
+        return "no source URL", None
     need_search = any(t is None for t in pages.values())
     v = get_grok_search_json_response(
         _prompt(post_description, note_text, pages), SUPPORT_SCHEMA, use_search=need_search
     )
+    return _verdict_problem(v), v.get("source_trust")
+
+
+def _verdict_problem(v: dict) -> str | None:
     if not v["page_read"]:
         return f"could not read the linked page: {v['reason']}"
     if not v["addresses_same_thing"]:

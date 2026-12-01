@@ -8,7 +8,7 @@ from data_models import Media, Post, PostWithContext
 
 
 def _fetch_posts_eligible_for_notes(
-    max_results: int = 2, test_mode: bool = True
+    max_results: int = 2, test_mode: bool = True, pagination_token: str | None = None
 ) -> dict:
     """
     Fetch posts eligible for notes by calling the Community Notes API.
@@ -32,6 +32,8 @@ def _fetch_posts_eligible_for_notes(
         "&expansions=attachments.media_keys,referenced_tweets.id,referenced_tweets.id.attachments.media_keys"
         "&media.fields=alt_text,duration_ms,height,media_key,preview_image_url,public_metrics,type,url,width,variants"
     )
+    if pagination_token:
+        path += f"&pagination_token={pagination_token}"
     cmd = [
         "xurl",
         path,
@@ -138,6 +140,18 @@ def get_posts_eligible_for_notes(
     Returns:
         A list of `Post` objects.
     """
-    return _parse_posts_eligible_response(
-        _fetch_posts_eligible_for_notes(max_results, test_mode)
-    )
+    # The API returns at most 100 posts per page, so follow next_token until we have max_results.
+    posts: Dict[str, PostWithContext] = {}
+    token = None
+    while len(posts) < max_results:
+        # Later pages are requested at full size (a small last page was rejected on 2026-12-01).
+        page_size = 100 if max_results > 100 else max_results
+        resp = _fetch_posts_eligible_for_notes(page_size, test_mode, token)
+        before = len(posts)
+        if resp.get("data"):
+            for item in _parse_posts_eligible_response(resp):
+                posts.setdefault(item.post.post_id, item)
+        token = (resp.get("meta") or {}).get("next_token")
+        if not token or len(posts) == before:
+            break
+    return list(posts.values())[:max_results]

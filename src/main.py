@@ -17,6 +17,7 @@ from cnapi.submit_note import submit_note
 from data_models import NoteResult, PostWithContext
 from note_writer.llm_util import USAGE
 from note_writer.write_note import research_post_and_write_note
+from ranking import rank_score
 
 
 def _xurl_error_details(exc: Exception) -> str:
@@ -44,10 +45,11 @@ class NoteLimit:
     def __init__(self, max_notes: int | None):
         self.max_notes = max_notes
         self.submitted = 0
+        self.daily_limit_hit = False  # set when X rejects a note for the writer's daily limit
         self.lock = threading.Lock()
 
     def reached(self) -> bool:
-        return self.max_notes is not None and self.submitted >= self.max_notes
+        return self.daily_limit_hit or (self.max_notes is not None and self.submitted >= self.max_notes)
 
 
 def _worker(
@@ -57,10 +59,12 @@ def _worker(
     out_path: str | None = None,
     refusals: dict | None = None,
     limit: NoteLimit | None = None,
-):
+    defer_submit: bool = False,
+) -> NoteResult | None:
     """
     Fetch and try to write and submit a note for one post.
     If `dry_run` is True, do not submit notes to the API, just print them to the console.
+    If `defer_submit` is True, do not submit: return the result so the caller can rank the drafts first.
     """
     limit = limit or NoteLimit(None)
     if limit.reached():  # before any Grok call
@@ -95,27 +99,49 @@ def _worker(
             row["claim_opinion_score"] = note_result.claim_opinion_score
             f.write(json.dumps(row) + "\n")
 
-    if note_result.note is not None and not dry_run:
-        try:
-            with limit.lock:
-                if limit.reached():
-                    log_strings.append("\n*NOT SUBMITTED:* note limit reached\n")
-                else:
-                    # Count the attempt first: a failed call may still have created the note.
-                    limit.submitted += 1
-                    response = submit_note(
-                        note=note_result.note,
-                        test_mode=test_mode,
-                        verbose_if_failed=False,
-                    )
-                    note_id = response["data"]["id"]
-                    log_strings.append(f"\n*SUCCESSFULLY SUBMITTED NOTE*\nNote ID: {note_id}\n")
-        except Exception as e:
-            log_strings.append(
-                "\n*ERROR SUBMITTING NOTE* (if it says a note already exists, we already wrote a note "
-                f"on this post; moving on):\n{_xurl_error_details(e)}\n"
-            )
+    if note_result.note is not None and not dry_run and not defer_submit:
+        log_strings.append(_submit(note_result, test_mode, limit))
     print("".join(log_strings) + "\n")
+    return note_result
+
+
+def _submit(note_result: NoteResult, test_mode: bool, limit: NoteLimit) -> str:
+    """Submit one note unless the limit is reached. Returns the text to log."""
+    try:
+        with limit.lock:
+            if limit.reached():
+                return "\n*NOT SUBMITTED:* note limit reached\n"
+            # Count the attempt first: a failed call may still have created the note.
+            limit.submitted += 1
+            try:
+                response = submit_note(note=note_result.note, test_mode=test_mode, verbose_if_failed=False)
+            except Exception as e:
+                # No further note will be accepted today, so stop the whole run.
+                if "daily limit" in _xurl_error_details(e).lower():
+                    limit.daily_limit_hit = True
+                raise
+        return f"\n*SUCCESSFULLY SUBMITTED NOTE*\nNote ID: {response['data']['id']}\n"
+    except Exception as e:
+        return (
+            "\n*ERROR SUBMITTING NOTE* (if it says a note already exists, we already wrote a note "
+            f"on this post; moving on):\n{_xurl_error_details(e)}\n"
+        )
+
+
+def _submit_best(results: List[NoteResult], dry_run: bool, test_mode: bool, limit: NoteLimit) -> None:
+    """Submit the highest-ranked drafts until the limit is reached."""
+    drafts = sorted((r for r in results if r and r.note), key=rank_score, reverse=True)
+    print(f"{'=' * 20}\nRanking {len(drafts)} drafts for at most {limit.max_notes} notes\n")
+    for position, result in enumerate(drafts, 1):
+        line = (
+            f"#{position} rank {rank_score(result):.2f} (ClaimOpinion {result.claim_opinion_score}, "
+            f"source trust {result.source_trust}) post {result.note.post_id}\n  {result.note.note_text}"
+        )
+        if dry_run:
+            line += "\n  would submit" if position <= limit.max_notes else "\n  below the cut"
+        else:
+            line += _submit(result, test_mode, limit)
+        print(line)
 
 
 def _skip_already_noted(posts: List[PostWithContext], test_mode: bool) -> List[PostWithContext]:
@@ -185,18 +211,23 @@ def main(
         return
 
     limit = NoteLimit(max_notes)
+    # With a note limit, draft every post first and spend the limit on the best drafts.
+    ranked = max_notes is not None
+    results: List[NoteResult] = []
     try:
         if concurrency > 1:
             with ThreadPoolExecutor(max_workers=concurrency) as executor:
                 futures = [
-                    executor.submit(_worker, post, dry_run, test_mode, out_path, refusals, limit)
+                    executor.submit(_worker, post, dry_run, test_mode, out_path, refusals, limit, ranked)
                     for post in eligible_posts
                 ]
                 for future in futures:
-                    future.result()
+                    results.append(future.result())
         else:
             for post in eligible_posts:
-                _worker(post, dry_run, test_mode, out_path, refusals, limit)
+                results.append(_worker(post, dry_run, test_mode, out_path, refusals, limit, ranked))
+        if ranked:
+            _submit_best(results, dry_run, test_mode, limit)
     finally:
         if refusals is not None:
             refusal_cache.save(refusals)
@@ -254,7 +285,7 @@ if __name__ == "__main__":
         "--max-notes",
         type=int,
         default=None,
-        help="Stop submitting after this many submission attempts in this run (daily caps)",
+        help="Draft every post, rank the drafts, and make at most this many submission attempts (daily caps)",
     )
     args = parser.parse_args()
     if args.mock:
