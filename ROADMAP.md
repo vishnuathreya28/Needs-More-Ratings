@@ -55,13 +55,13 @@ Ranking is the number of notes rated "Currently Rated Helpful" during official s
 
 ### Now
 - [ ] About 3 Dec: `uv run src/check_public_ratings.py`. If notes have a status, read why Not Helpful ones failed. `--ratings` counts ratings (slow, large).
-- [x] Unattended daily run (`uv run src/daily_run.py`, built 1 Dec): works out its own free slots, keeps unused drafts for the next run (`drafts.json`), stops at a Grok budget ($12 by default), runs one copy at a time. The scheduler file `deploy/com.needsmoreratings.daily.plist` is **not installed**.
+- [x] Unattended daily run (`uv run src/daily_run.py`, built 1 Dec): works out its own free slots, keeps unused drafts for the next run (`drafts.json`), stops at a Grok budget ($12 by default), runs one copy at a time. The scheduler (`deploy/com.needsmoreratings.daily.plist`) is installed since 1 Dec, 09:00 daily.
 
 ### Before 12 Dec
 - [ ] Confirm `wsdmcup2027` has access to the repo.
 - [ ] Rotate the xAI key and update `.env`.
 - [ ] Redeem the X API voucher.
-- [ ] Install the daily schedule from 12 Dec (instructions in the plist file). It lives on this Mac and only runs while it is on; GitHub Actions would need five secrets and has no saved state, so every run would research the same posts again.
+- [x] Install the daily schedule (done 1 Dec, early; stop command in the plist file) (instructions in the plist file). It lives on this Mac and only runs while it is on; GitHub Actions would need five secrets and has no saved state, so every run would research the same posts again.
 
 ### Quality work
 - [ ] Pass `note_request_suggestions` and `suggested_source_links_with_counts` to Grok as untrusted hints. Both are parsed but unused.

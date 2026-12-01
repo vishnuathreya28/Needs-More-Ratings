@@ -23,6 +23,9 @@ Template:
 - Done: Fixed a bug of mine in the new paging: asking for 40 posts made a second request that X answered with 401 (it dislikes next_token after a short page). One request is used up to 100 posts; paging only above that. `run_xurl` now retries 429 and 5xx (never the note POST).
 - Results / numbers: Real dry run (40 posts, $1.50 budget, nothing submitted): 25 posts researched, 3 drafts passed all checks (rank 2.04, 1.02, 0.41), 4 blocked below the cutoff; the 3 drafts were saved for the next run. Stub tests cover the slot arithmetic, ranking, saved drafts, budget stop.
 - Results / numbers: Live yield about 4% of researched posts become a note (253 posts, 10 live notes, $14.70); test runs about 23%. No ratings yet; X's 1 Dec public data ends 2026-11-29, before our notes. Brad Miller confirmed admission and acknowledged the live notes.
+- Done: Installed the daily schedule early (user's call): `deploy/com.needsmoreratings.daily.plist` copied to ~/Library/LaunchAgents and loaded with launchctl. Runs `src/daily_run.py` at 09:00 Mac time, live; first run 2026-12-02. Limits: 10 notes per rolling 24 hours, 19 in total until 12 Dec, $12 Grok budget per run, one copy at a time. Logs to `logs/daily.log`. Stop: `launchctl bootout gui/$(id -u)/com.needsmoreratings.daily`.
+- Done: Scheduled a one-time check of public ratings for 2026-12-03 10:07 (session-only; run `uv run src/check_public_ratings.py` by hand if the session is closed).
+- Next: Look at `logs/daily.log` after the 2 Dec run; check public ratings on 3 Dec.
 
 ## 2026-11-30
 - Done: Run 8, first submitting run with prompt v4 (test mode): `main.py --num-posts 50 --concurrency 4`. 49 fetched, 0 skipped, 49 researched -> 5 notes submitted, 34 NO NOTE NEEDED, 2 NOT ENOUGH EVIDENCE, 8 drafts blocked (6 below the -1.0 cutoff, 2 over 280 chars). Log in `logs/submit-2026-11-30.log`.
