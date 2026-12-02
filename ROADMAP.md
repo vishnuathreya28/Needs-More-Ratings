@@ -9,7 +9,9 @@ Day-by-day detail is in [LOG.md](LOG.md).
 | Piece | Status |
 | --- | --- |
 | Repo, dependencies, `xurl` login, writer enrollment | Done |
-| Admission | Done. Brad Miller (organizer) confirmed on 28 Nov that the account earned it; the email never arrived |
+| Admission | Done. X's admission email arrived 24 Nov |
+| Team | Two people. Prithvi works on a pre-Grok filter; Vishnu runs the writer. Credits are issued per team |
+| Daily scheduled run | Paused 1 Dec, to save credits until ratings show up |
 | Live mode (`TEST_MODE=false`) | On since 30 Nov. Posts fetched with no `post_selection` come from the contest feed (X refuses `post_selection` for contest accounts in live mode) |
 | Live notes | 10 (8 on 30 Nov, 2 on 1 Dec), all `needs_more_ratings`. No rating data yet |
 | Test notes | 60, kept as they are. They never reach raters |
@@ -19,7 +21,9 @@ Day-by-day detail is in [LOG.md](LOG.md).
 | `wsdmcup2027` as repo collaborator | Added by you, not verified by me |
 | xAI key (`grok-4.3`) in `.env` | Rotate it before 12 Dec: it was pasted in chat once |
 
-Spend so far: about $34 of Grok (live runs about $0.066 per post researched). X API costs are not tracked here; see console.x.com.
+Spend so far: about $42 of Grok in logged runs (live runs: $14.70 for 10 notes). The first Grok credit was $67, so about $25 should remain (check console.x.ai); another $133 is due for teams that reach official scoring. X API costs are not tracked here; see console.x.com.
+
+Prize eligibility (100 notes a week) is out of reach at the current limit of 10 notes a day.
 
 ## Key dates (tentative, from the contest site)
 
@@ -55,18 +59,20 @@ Ranking is the number of notes rated "Currently Rated Helpful" during official s
 
 ### Now
 - [ ] About 3 Dec: `uv run src/check_public_ratings.py`. If notes have a status, read why Not Helpful ones failed. `--ratings` counts ratings (slow, large).
-- [x] Unattended daily run (`uv run src/daily_run.py`, built 1 Dec): works out its own free slots, keeps unused drafts for the next run (`drafts.json`), stops at a Grok budget ($12 by default), runs one copy at a time. The scheduler (`deploy/com.needsmoreratings.daily.plist`) is installed since 1 Dec, 09:00 daily.
+- [x] Unattended daily run (`uv run src/daily_run.py`, built 1 Dec): works out its own free slots, keeps unused drafts for the next run (`drafts.json`), stops at a Grok budget ($12 by default), runs one copy at a time. The scheduler (`deploy/com.needsmoreratings.daily.plist`, 09:00 daily) was installed and then paused on 1 Dec. It has not run on schedule yet.
 
 ### Before 12 Dec
 - [ ] Confirm `wsdmcup2027` has access to the repo.
 - [ ] Rotate the xAI key and update `.env`.
 - [ ] Redeem the X API voucher.
-- [x] Install the daily schedule (done 1 Dec, early; stop command in the plist file) (instructions in the plist file). It lives on this Mac and only runs while it is on; GitHub Actions would need five secrets and has no saved state, so every run would research the same posts again.
+- [ ] Turn the daily schedule back on: `launchctl enable gui/$(id -u)/com.needsmoreratings.daily`, then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.needsmoreratings.daily.plist`. It lives on one Mac and only runs while it is on; GitHub Actions would need five secrets and has no saved state, so every run would research the same posts again.
+- [ ] Set a Grok budget for the whole scoring period.
 
 ### Quality work
 - [ ] Pass `note_request_suggestions` and `suggested_source_links_with_counts` to Grok as untrusted hints. Both are parsed but unused.
 - [ ] When a draft is over 280 characters, allow a second shortening retry before dropping it.
-- [ ] A cheap triage call before Grok: about 63% of researched posts end in "no note needed".
+- [ ] A cheap filter before Grok (4 to 7 Dec): about 63% of researched posts end in "no note needed". Try a small classifier and a no-search LLM triage; adopt one only if it skips at least 30% of posts and keeps at least 90% of drafts. No fine-tuning of LLMs on X data.
+- [ ] Block sources that the note itself calls fabricated (one saved draft cites such an account).
 - [ ] Once ratings exist, fit or replace the ranking weights.
 - [ ] Rule out links that cannot be read (Reuters, NYT): the support check blocks them.
 

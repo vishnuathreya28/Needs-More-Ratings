@@ -26,6 +26,12 @@ Template:
 - Done: Installed the daily schedule early (user's call): `deploy/com.needsmoreratings.daily.plist` copied to ~/Library/LaunchAgents and loaded with launchctl. Runs `src/daily_run.py` at 09:00 Mac time, live; first run 2026-12-02. Limits: 10 notes per rolling 24 hours, 19 in total until 12 Dec, $12 Grok budget per run, one copy at a time. Logs to `logs/daily.log`. Stop: `launchctl bootout gui/$(id -u)/com.needsmoreratings.daily`.
 - Done: Scheduled a one-time check of public ratings for 2026-12-03 10:07 (session-only; run `uv run src/check_public_ratings.py` by hand if the session is closed).
 - Next: Look at `logs/daily.log` after the 2 Dec run; check public ratings on 3 Dec.
+- Done (late evening): Checked ratings: all 10 live notes still needs_more_ratings; public data ended 2026-11-30 03:32Z, before our first live note.
+- Done: Paused the daily schedule before its first run (`launchctl bootout` and `disable`), to save credits until ratings show up. This replaces the "Next" line above about the 2 Dec run.
+- Done: Built a labelled set from the run logs for filter work, `logs/filter_dataset.jsonl` (gitignored): 608 unique posts; 99 drafted, 87 blocked, 377 no note needed, 45 not enough evidence. Labels are pipeline decisions, not ratings.
+- Done: Teammate Prithvi joined; tasks set for a pre-Grok filter (4 to 7 Dec).
+- Found: X's admission email arrived 24 Nov (ROADMAP had said it never arrived). Grok credit is $67 now and $133 for teams that reach official scoring.
+- Next: check public ratings around 3 Dec; check the Grok balance.
 
 ## 2026-11-30
 - Done: Run 8, first submitting run with prompt v4 (test mode): `main.py --num-posts 50 --concurrency 4`. 49 fetched, 0 skipped, 49 researched -> 5 notes submitted, 34 NO NOTE NEEDED, 2 NOT ENOUGH EVIDENCE, 8 drafts blocked (6 below the -1.0 cutoff, 2 over 280 chars). Log in `logs/submit-2026-11-30.log`.
