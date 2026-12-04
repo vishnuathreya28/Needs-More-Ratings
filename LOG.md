@@ -12,6 +12,12 @@ Template:
 - Next:
 ```
 
+## 2026-12-03
+- Done: Checked all live notes (X API and public data of 2026/12/03, `check_public_ratings.py --ratings`; the first try timed out at ratings part 4, the retry finished). 10 live notes, all needs_more_ratings; no CRH, no CRNH. Data covers notes up to 2026-12-01 04:35Z, so 4 notes (C-17, GTA 6 PC, Kyiv bridges, Grok caller ID) are not in it yet.
+- Results / numbers: Ratings on the 6 notes in the data: 39 in total, 20 helpful, 0 somewhat, 19 not helpful. Tyson pork boxes 4/0, Beşiktaş 3/1, Peter Obi 1/0, Brazil light streak 7/5, Feijóo video 5/11, Misiones butcher 0/2 (helpful/not helpful). Feijóo and butcher are at risk of CRNH; both were submitted before the link-support check ran live, and the replay of that check would have blocked the butcher note.
+- Found (organizers, 3 Dec): 61% of teams with 10+ notes have at least 1 CRH; below 10% of all notes reach CRH; no team has more than 6 CRH (bonus teams at most 3); CRH counts start fresh in the official scoring round. FAQ: CRNH lowers the writing quota; cap is 65 notes per 24 hours; per-note human intervention is barred, pipeline changes (prompts, filters, thresholds) are allowed and should be pushed to GitHub; transient embeddings and source-reputation models are allowed, but not fine-tuned on X data; bonus prizes exclude closed QA or agent APIs (our writer uses Grok, so it is not bonus-eligible).
+- Next: check the 4 or 5 Dec public data for the 4 newer notes and any CRH or CRNH; resume the daily run around 7 Dec if nothing has moved.
+
 ## 2026-12-01
 - Done: Checked the 8 live notes before running: all needs_more_ratings. Public data dated 12/01 ends 2026-11-29, before our notes.
 - Done: `get_api_eligible_posts.py` now follows `next_token` (full pages of 100); a read-only request for 200 returned 200.
