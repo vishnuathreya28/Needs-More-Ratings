@@ -1,8 +1,36 @@
 import json
 import re
 import subprocess
+import threading
 import time
 from typing import Any, Dict, List
+
+# X stops accepting OAuth 1.0a on 2027-01-31, so every call uses the OAuth 2.0 login (`xurl auth oauth2`).
+AUTH = ["--auth", "oauth2"]
+
+# OAuth 2.0 refresh tokens work only once. Parallel workers must not refresh at the same moment, or one of
+# them uses a spent refresh token and the saved login breaks. `xurl token` refreshes only when needed, so
+# running it under this lock before each call makes refreshes happen one at a time.
+_token_lock = threading.Lock()
+
+NOT_LOGGED_IN = (
+    "xurl has no OAuth 2.0 login. Run `xurl auth oauth2` while logged in to x.com as the writer account "
+    "(README step A.1), then `xurl auth status` should show an oauth2 line."
+)
+
+
+def ensure_token() -> None:
+    """Refresh the OAuth 2.0 access token if it has expired, one caller at a time. Never opens a browser."""
+    with _token_lock:
+        result = subprocess.run(["xurl", "token"], text=True, capture_output=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"{NOT_LOGGED_IN}\n{result.stderr.strip()}")
+
+
+def _with_auth(cmd: List[str]) -> List[str]:
+    if cmd[:1] != ["xurl"] or "--auth" in cmd:
+        return cmd
+    return cmd[:1] + AUTH + cmd[1:]
 
 # Statuses worth another try. 401 is not one: a 401 seen on 2026-12-01 was a bad pagination request, not a blip.
 RETRY_STATUSES = {429, 500, 502, 503, 504}
@@ -25,8 +53,10 @@ def run_xurl(cmd: List[str], verbose_if_failed: bool = False) -> Dict[str, Any]:
     Run `xurl` and return its JSON stdout as a Python dict.
     Retries with backoff on 429 and 5xx, except when submitting a note.
     """
+    cmd = _with_auth(cmd)
     attempts = 1 if _is_note_submission(cmd) else MAX_ATTEMPTS
     for attempt in range(1, attempts + 1):
+        ensure_token()
         try:
             completed = subprocess.run(cmd, check=True, text=True, capture_output=True)
             break

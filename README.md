@@ -161,18 +161,24 @@ If you used the `curl` command and your terminal then says `xurl: command not fo
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc    # use ~/.bashrc if your shell is bash
 ```
 
-Log in with the four values from step 2.2.
+The writer uses OAuth 2.0 (X stops accepting OAuth 1.0a on 31 January 2027). You need xurl 1.2.0 or newer (`xurl version`). In the developer portal, under "User authentication settings", the app must have "Read and write" permissions, Type of App "Web App, Automated App or Bot", and callback URL `http://localhost:8080/callback`. Under "Keys & Tokens" > "OAuth 2.0 Keys" you get the Client ID and Client Secret (`X_CLIENT_ID`, `X_CLIENT_SECRET` in `.env`).
+
+Register the app and log in. Be logged in to x.com as the writer account in your browser before you click "Authorize app".
 
 ```bash
-xurl auth oauth1 --consumer-key API_KEY --consumer-secret API_KEY_SECRET \
-  --access-token ACCESS_TOKEN --token-secret ACCESS_TOKEN_SECRET
+xurl auth apps add writer --client-id X_CLIENT_ID --client-secret X_CLIENT_SECRET
+xurl auth default writer
+xurl auth oauth2
 ```
 
 Check the login.
 
 ```bash
-xurl auth status    # should show "OAuth1: Configured"
+xurl auth status    # should show a line starting with "oauth2:"
+xurl --auth oauth2 "/2/notes/search/notes_written?test_mode=true&max_results=1"    # should print JSON
 ```
+
+The access token lasts 2 hours and the writer refreshes it on its own. The login is saved in `~/.xurl/auth.yml`. If the writer says xurl has no OAuth 2.0 login, run `xurl auth oauth2` again.
 
 #### A.2 Install the writer
 

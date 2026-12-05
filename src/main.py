@@ -38,6 +38,13 @@ def _check_setup() -> None:
         sys.exit("XAI_API_KEY is not set. Copy .env.example to .env and fill in your xAI API key.")
     if not _env_true("MOCK_X_API") and shutil.which("xurl") is None:
         sys.exit("xurl is not installed, or its folder is not on your PATH. See step A.1 of the README.")
+    if not _env_true("MOCK_X_API"):
+        from cnapi.xurl_util import ensure_token
+
+        try:
+            ensure_token()
+        except RuntimeError as e:
+            sys.exit(str(e))
 
 
 class NoteLimit:

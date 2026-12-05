@@ -12,6 +12,11 @@ Template:
 - Next:
 ```
 
+## 2026-12-04
+- Found (organizers, 4 Dec): X stops accepting OAuth 1.0a on 2027-01-31, before scoring ends (2027-02-05). Our xurl login was OAuth 1.0a only (`xurl auth status`: oauth1 set, oauth2 none).
+- Done: All X calls now use OAuth 2.0: `run_xurl` in `src/cnapi/xurl_util.py` adds `--auth oauth2` and runs `xurl token` under a lock before each call, so parallel workers never refresh the single-use refresh token at once. `main.py` stops at startup with a clear message if there is no OAuth 2.0 login. README step A.1 updated. Tested with a fake xurl (flags, lock, not-logged-in message) and a mock run; not yet run against X.
+- Next: Vishnu: set the app's callback URL and type in the developer portal, then `xurl auth apps add` / `xurl auth default` / `xurl auth oauth2`, and check with a read-only request. Until then the writer will not run.
+
 ## 2026-12-03
 - Done: Checked all live notes (X API and public data of 2026/12/03, `check_public_ratings.py --ratings`; the first try timed out at ratings part 4, the retry finished). 10 live notes, all needs_more_ratings; no CRH, no CRNH. Data covers notes up to 2026-12-01 04:35Z, so 4 notes (C-17, GTA 6 PC, Kyiv bridges, Grok caller ID) are not in it yet.
 - Results / numbers: Ratings on the 6 notes in the data: 39 in total, 20 helpful, 0 somewhat, 19 not helpful. Tyson pork boxes 4/0, Beşiktaş 3/1, Peter Obi 1/0, Brazil light streak 7/5, Feijóo video 5/11, Misiones butcher 0/2 (helpful/not helpful). Feijóo and butcher are at risk of CRNH; both were submitted before the link-support check ran live, and the replay of that check would have blocked the butcher note.

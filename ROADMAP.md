@@ -62,6 +62,7 @@ Ranking is the number of notes rated "Currently Rated Helpful" during official s
 - [x] Unattended daily run (`uv run src/daily_run.py`, built 1 Dec): works out its own free slots, keeps unused drafts for the next run (`drafts.json`), stops at a Grok budget ($12 by default), runs one copy at a time. The scheduler (`deploy/com.needsmoreratings.daily.plist`, 09:00 daily) was installed and then paused on 1 Dec. It has not run on schedule yet.
 
 ### Before 12 Dec
+- [ ] Log in to xurl with OAuth 2.0 (README step A.1). The code switched on 4 Dec; X drops OAuth 1.0a on 31 Jan 2027.
 - [ ] Confirm `wsdmcup2027` has access to the repo.
 - [ ] Rotate the xAI key and update `.env`.
 - [ ] Redeem the X API voucher.
