@@ -12,6 +12,13 @@ Template:
 - Next:
 ```
 
+## 2026-12-17
+- Results / numbers: Official scoring so far: 12 notes (9 on 12 Dec, 1 each on 13, 14, 16 Dec), 0 CRH, 0 CRNH. 7 of 19 submission attempts were refused because the post already had the maximum number of AI notes, some on posts under 4 hours old. The 17 Dec run was cut off before submitting; 15 Dec has no logged run.
+- Done: Triage before research (`src/note_writer/triage.py`): one no-search Grok call per 20 posts scores them, the best are researched first. It drops posts only if `src/triage_backtest.py` meets the roadmap bar (keeps 90% of drafts, skips 30% of posts). Tested with stubs only; the real backtest has not run yet.
+- Done: Daily run can run several times a day: $0.50 per run and $2.75 per rolling 24 hours over all runs (`spend.jsonl`). Declined posts and drafts are saved at once, so a killed run loses nothing. Posts that are full are dropped and do not use a note slot.
+- Done: Windows schedule every 4 hours until 5 Feb (`deploy/install_windows_schedule.ps1`), written, not installed yet.
+- Next: Run the installer; read the backtest result; compare notes per dollar after 3 days.
+
 ## 2026-12-04
 - Found (organizers, 4 Dec): X stops accepting OAuth 1.0a on 2027-01-31, before scoring ends (2027-02-05). Our xurl login was OAuth 1.0a only (`xurl auth status`: oauth1 set, oauth2 none).
 - Done: All X calls now use OAuth 2.0: `run_xurl` in `src/cnapi/xurl_util.py` adds `--auth oauth2` and runs `xurl token` under a lock before each call, so parallel workers never refresh the single-use refresh token at once. `main.py` stops at startup with a clear message if there is no OAuth 2.0 login. README step A.1 updated. Tested with a fake xurl (flags, lock, not-logged-in message) and a mock run; not yet run against X.

@@ -16,4 +16,7 @@ notes*.jsonl
 logs/
 *.log
 drafts.json
+spend.jsonl
+triage_scores.json
+*.tmp
 .daily_run.lock

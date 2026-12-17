@@ -3,8 +3,13 @@ import os
 import random
 import threading
 import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import requests
+
+# One line per Grok call, written at once, so spend is known even if a run is killed. Read by daily_run.py.
+SPEND_PATH = Path(__file__).resolve().parent.parent.parent / "spend.jsonl"
 
 # Retry on xAI capacity/rate limits (429), server errors (5xx) and network failures.
 # Waits roughly 10, 20, 40, 80 s between attempts (plus jitter), or the server's Retry-After.
@@ -28,6 +33,26 @@ def _record_usage(data: dict) -> None:
             USAGE["cost_known"] = False
         else:
             USAGE["cost_usd"] += ticks / 1e10
+            with open(SPEND_PATH, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"at": datetime.now(UTC).isoformat(), "usd": ticks / 1e10}) + "\n")
+
+
+def spent_last(hours: float = 24) -> float:
+    """Grok spend recorded in the last `hours` hours, over all runs."""
+    since = datetime.now(UTC) - timedelta(hours=hours)
+    total = 0.0
+    try:
+        lines = SPEND_PATH.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return 0.0
+    for line in lines:
+        try:
+            row = json.loads(line)
+            if datetime.fromisoformat(row["at"]) > since:
+                total += row["usd"]
+        except (ValueError, KeyError, TypeError):
+            continue  # a line cut short by a killed run
+    return total
 
 
 def _make_request(payload: dict) -> str:

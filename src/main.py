@@ -17,6 +17,7 @@ from cnapi.get_api_eligible_posts import get_posts_eligible_for_notes
 from cnapi.submit_note import submit_note
 from data_models import NoteResult, PostWithContext
 from note_writer.llm_util import USAGE
+from note_writer.triage import prioritize
 from note_writer.write_note import research_post_and_write_note
 from ranking import rank_score
 
@@ -104,10 +105,12 @@ def _worker(
         log_strings.append(f"\n*{'BLOCKED' if note_result.blocked else 'ERROR'}:* {note_result.error}")
         if note_result.blocked and refusals is not None:
             refusal_cache.record(refusals, post_with_context.post.post_id, refusal_cache.BLOCKED)
+            refusal_cache.save(refusals)  # now, not at the end: a killed run must not pay for this post again
     if note_result.refusal:
         log_strings.append(f"\n*REFUSAL:* {note_result.refusal}")
         if refusals is not None:
             refusal_cache.record(refusals, post_with_context.post.post_id, note_result.refusal)
+            refusal_cache.save(refusals)
     if note_result.note:
         log_strings.append(f"\n*NOTE:*\n  {note_result.note.note_text}\n")
         log_strings.append(
@@ -122,10 +125,18 @@ def _worker(
             row["claim_opinion_score"] = note_result.claim_opinion_score
             f.write(json.dumps(row) + "\n")
 
+    if note_result.note is not None and defer_submit and drafts is not None:
+        draft_cache.record(drafts, note_result)
+        draft_cache.save(drafts)
     if note_result.note is not None and not dry_run and not defer_submit:
         log_strings.append(_submit(note_result, test_mode, limit)[0])
     print("".join(log_strings) + "\n")
     return note_result
+
+
+def _post_is_full(message: str) -> bool:
+    """X caps the number of AI notes per post; no retry can succeed."""
+    return "ai api notes on this post has reached limit" in message.lower()
 
 
 def _submit(note_result: NoteResult, test_mode: bool, limit: NoteLimit) -> tuple[str, bool]:
@@ -142,6 +153,8 @@ def _submit(note_result: NoteResult, test_mode: bool, limit: NoteLimit) -> tuple
                 # No further note will be accepted today, so stop the whole run.
                 if "daily limit" in _xurl_error_details(e).lower():
                     limit.daily_limit_hit = True
+                if _post_is_full(_xurl_error_details(e)):
+                    limit.submitted -= 1  # certainly not created, so it used no slot
                 raise
         return f"\n*SUCCESSFULLY SUBMITTED NOTE*\nNote ID: {response['data']['id']}\n", True
     except Exception as e:
@@ -152,7 +165,8 @@ def _submit(note_result: NoteResult, test_mode: bool, limit: NoteLimit) -> tuple
 
 
 def _submit_best(
-    results: List[NoteResult], dry_run: bool, test_mode: bool, limit: NoteLimit, drafts: dict | None = None
+    results: List[NoteResult], dry_run: bool, test_mode: bool, limit: NoteLimit, drafts: dict | None = None,
+    refusals: dict | None = None,
 ) -> None:
     """
     Submit the highest-ranked drafts until the limit is reached. Drafts that were not submitted are saved in
@@ -165,7 +179,7 @@ def _submit_best(
             f"#{position} rank {rank_score(result):.2f} (ClaimOpinion {result.claim_opinion_score}, "
             f"source trust {result.source_trust}) post {result.note.post_id}\n  {result.note.note_text}"
         )
-        submitted = False
+        submitted = full = False
         if dry_run:
             submitted = position <= limit.max_notes
             line += "\n  would submit" if submitted else "\n  below the cut"
@@ -173,9 +187,12 @@ def _submit_best(
             line += "\n  not submitted: limit reached, saved for the next run"
         else:
             text, submitted = _submit(result, test_mode, limit)
+            full = _post_is_full(text)
             line += text
         print(line)
-        if drafts is not None and not (submitted and not dry_run):
+        if full and refusals is not None:
+            refusal_cache.record(refusals, result.note.post_id, refusal_cache.POST_FULL)
+        if drafts is not None and not full and not (submitted and not dry_run):
             draft_cache.record(drafts, result)
         elif drafts is not None:
             draft_cache.forget(drafts, result.note.post_id)
@@ -210,6 +227,7 @@ def main(
     recheck_refusals: bool = False,
     max_notes: int | None = None,
     budget_usd: float | None = None,
+    triage: bool = False,
 ):
     """
     Get up to `num_posts` recent posts eligible for notes and write notes for them.
@@ -253,6 +271,8 @@ def main(
     ranked = max_notes is not None
     drafts = None if (_env_true("MOCK_GROK") or not ranked) else draft_cache.load()
     results: List[NoteResult] = []
+    if triage and not _env_true("MOCK_GROK"):
+        eligible_posts = prioritize(eligible_posts, drafts, limit.over_budget)
     try:
         if concurrency > 1:
             with ThreadPoolExecutor(max_workers=concurrency) as executor:
@@ -266,7 +286,7 @@ def main(
             for post in eligible_posts:
                 results.append(_worker(post, dry_run, test_mode, out_path, refusals, limit, ranked, drafts))
         if ranked:
-            _submit_best(results, dry_run, test_mode, limit, drafts)
+            _submit_best(results, dry_run, test_mode, limit, drafts, refusals)
     finally:
         if refusals is not None:
             refusal_cache.save(refusals)
@@ -334,6 +354,11 @@ if __name__ == "__main__":
         default=None,
         help="Stop researching new posts once this run has spent this much on Grok",
     )
+    parser.add_argument(
+        "--triage",
+        action="store_true",
+        help="Score posts with one cheap call per 20 posts and research the most promising first",
+    )
     args = parser.parse_args()
     if args.mock:
         os.environ["MOCK_GROK"] = "true"
@@ -352,4 +377,5 @@ if __name__ == "__main__":
         recheck_refusals=args.recheck_refusals,
         max_notes=args.max_notes,
         budget_usd=args.budget_usd,
+        triage=args.triage,
     )

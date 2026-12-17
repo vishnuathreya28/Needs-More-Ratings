@@ -10,6 +10,7 @@ Exits 1 if any note fails. This does not reproduce X's ClaimOpinion or Harassmen
 import argparse
 import json
 import re
+from urllib.parse import urlparse
 import sys
 import unicodedata
 
@@ -95,6 +96,23 @@ def validate(note_text: str, tags: list[str], check_urls: bool = False) -> list[
             if code != 200:
                 problems.append(f"URL not HTTP 200 ({code}): {url}")
     return problems
+
+
+SOCIAL_DOMAINS = ("x.com", "twitter.com", "facebook.com", "instagram.com", "tiktok.com", "reddit.com", "youtube.com", "youtu.be", "t.me")
+
+
+def weak_source_problem(note_text: str, source_trust: int | None) -> str | None:
+    """Block sources raters are unlikely to accept: anything trusted 1, and social media posts trusted below 3."""
+    if source_trust is None:
+        return None
+    if source_trust <= 1:
+        return "source trust is 1"
+    if source_trust < 3:
+        for url in URL_RE.findall(note_text):
+            host = (urlparse(url).hostname or "").lower()
+            if any(host == d or host.endswith("." + d) for d in SOCIAL_DOMAINS):
+                return f"social media source ({host}) with source trust {source_trust}"
+    return None
 
 
 def main() -> int:

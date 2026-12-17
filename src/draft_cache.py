@@ -17,6 +17,7 @@ from data_models import (
     PostWithContext,
     ProposedMisleadingNote,
 )
+from validate_note import weak_source_problem
 
 CACHE_PATH = Path(__file__).resolve().parent.parent / "drafts.json"
 _lock = threading.Lock()
@@ -33,7 +34,13 @@ def load() -> dict:
     except (FileNotFoundError, json.JSONDecodeError):
         return {}
     now = datetime.now(UTC)
-    return {pid: d for pid, d in data.items() if now - datetime.fromisoformat(d["at"]) < _ttl()}
+    return {
+        pid: d
+        for pid, d in data.items()
+        if now - datetime.fromisoformat(d["at"]) < _ttl()
+        # Rules added after a draft was saved apply to it too.
+        and not weak_source_problem(d["note_text"], d.get("source_trust"))
+    }
 
 
 def record(cache: dict, result: NoteResult) -> None:
@@ -68,5 +75,8 @@ def to_result(post: PostWithContext, draft: dict) -> NoteResult:
 
 
 def save(cache: dict) -> None:
+    """Write through a temporary file, so a run killed halfway cannot leave a broken cache."""
     with _lock:
-        CACHE_PATH.write_text(json.dumps(cache, indent=1, sort_keys=True))
+        tmp = CACHE_PATH.with_suffix(".tmp")
+        tmp.write_text(json.dumps(cache, indent=1, sort_keys=True))
+        os.replace(tmp, CACHE_PATH)

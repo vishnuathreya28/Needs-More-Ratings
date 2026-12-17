@@ -18,6 +18,7 @@ from pathlib import Path
 CACHE_PATH = Path(__file__).resolve().parent.parent / "refusals.json"
 _lock = threading.Lock()
 BLOCKED = "BLOCKED"
+POST_FULL = "POST FULL"  # X accepts no more AI notes on this post; kept for the default 7 days
 
 
 def _ttl(decision: str) -> timedelta:
@@ -48,5 +49,8 @@ def record(cache: dict, post_id: str, decision: str) -> None:
 
 
 def save(cache: dict) -> None:
+    """Write through a temporary file, so a run killed halfway cannot leave a broken cache."""
     with _lock:
-        CACHE_PATH.write_text(json.dumps(cache, indent=1, sort_keys=True))
+        tmp = CACHE_PATH.with_suffix(".tmp")
+        tmp.write_text(json.dumps(cache, indent=1, sort_keys=True))
+        os.replace(tmp, CACHE_PATH)
