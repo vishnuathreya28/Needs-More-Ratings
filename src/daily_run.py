@@ -54,6 +54,18 @@ def slots_left(note_ids: list[str], daily_limit: int, total_cap: int | None, now
     return max(slots, 0), why
 
 
+def scoring_week(note_ids: list[str], now: float | None = None) -> str:
+    """Notes in the current scoring week (counted from 12 Dec, UTC). Prizes need 35 a week in 6 of the 8 weeks."""
+    now = now or time.time()
+    week_s = 7 * 86400
+    week = int((now - OFFICIAL_SCORING_START.timestamp()) // week_s)
+    if not 0 <= week < 8:
+        return "outside the scoring period"
+    hours_in = (now - OFFICIAL_SCORING_START.timestamp() - week * week_s) / 3600
+    count = sum(note_age_hours(n, now) <= hours_in for n in note_ids)
+    return f"scoring week {week + 1} of 8: {count} notes, 35 needed for prize eligibility"
+
+
 def try_lock(lock) -> bool:
     """Take the one-copy lock without waiting. It is released when the process exits."""
     try:
@@ -102,6 +114,7 @@ def main() -> int:
         return 1
     slots, why = slots_left(note_ids, args.daily_limit, total_cap)
     print(f"{now:%Y-%m-%d %H:%MZ} test_mode={test_mode}: {why} -> {slots} notes can be submitted")
+    print(scoring_week(note_ids))
     if slots <= 0:
         print("No slots left, not running.")
         return 0

@@ -293,6 +293,10 @@ def main(
         if drafts is not None:
             draft_cache.save(drafts)
         _print_usage(len(eligible_posts))
+    errors = [r.error for r in results if r and r.error and not r.blocked]
+    if errors and not USAGE["calls"]:
+        # Every Grok call failed (no credits, bad key, outage): fail, so an unattended run sends an alert
+        sys.exit(f"No Grok call succeeded, {len(errors)} posts failed. First error: {errors[0][:300]}")
     print("Done.")
 
 

@@ -1,69 +1,124 @@
-name: Starter AI Note Writer
+name: Community note writer
+
+# The unattended writer. Runs src/daily_run.py on GitHub's servers, so no computer has to be on.
+# Secrets needed (Settings > Secrets and variables > Actions): XAI_API_KEY, X_API_KEY, X_API_KEY_SECRET,
+# X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET. Optional variables: RUN_BUDGET_USD, DAILY_BUDGET_USD.
 
 on:
-  # Run by hand from the Actions tab: Actions > Starter AI Note Writer > Run workflow
+  schedule:
+    - cron: "17 */2 * * *"  # every 2 hours, UTC; GitHub can start late when busy
   workflow_dispatch:
     inputs:
-      num_posts:
-        description: "Number of posts to process"
-        default: "10"
-      concurrency:
-        description: "Number of posts to process at a time"
-        default: "1"
       dry_run:
-        description: "Write notes but do not submit them"
+        description: "Draft and rank notes but do not submit them (still spends Grok credit)"
         type: boolean
-        default: false
+        default: true
 
-  # Uncomment the two lines below to run on a schedule. This example runs every 6 hours (UTC).
-  # Every run costs X API and xAI credits, so pick a schedule you can afford.
-  #schedule:
-  #  - cron: "0 */6 * * *"
+permissions:
+  contents: read
 
 # Never run two copies of the writer at the same time
 concurrency:
-  group: ${{ github.workflow }}
+  group: community-note-writer
   cancel-in-progress: false
 
 jobs:
   write_notes:
     runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      SCORING_ENDS: "2027-02-06T07:00:00Z"  # 5 Feb, 23:00 Pacific
+      XURL_VERSION: v1.3.4
+      XURL_SHA256: 930b93e49d46664b8720fbdab3d16705641ba8c0c232b2f72b739ce635f57e43
     steps:
+      - name: Stop after official scoring
+        run: |
+          if [ "$(date +%s)" -ge "$(date -d "$SCORING_ENDS" +%s)" ]; then
+            echo "Official scoring is over, not running."
+          else
+            echo "ACTIVE=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Check that the secrets are set
+        if: env.ACTIVE == 'true'
+        run: |
+          missing=""
+          for name in XAI_API_KEY X_API_KEY X_API_KEY_SECRET X_ACCESS_TOKEN X_ACCESS_TOKEN_SECRET; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing"; exit 1; fi
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_KEY_SECRET: ${{ secrets.X_API_KEY_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+
       - name: Check out repository
+        if: env.ACTIVE == 'true'
         uses: actions/checkout@v4
 
       - name: Install uv
+        if: env.ACTIVE == 'true'
         uses: astral-sh/setup-uv@v5
 
       - name: Install the project
+        if: env.ACTIVE == 'true'
         run: uv sync --locked
 
       - name: Install xurl
+        if: env.ACTIVE == 'true'
         run: |
-          curl -fsSL https://raw.githubusercontent.com/xdevplatform/xurl/main/install.sh | bash
+          curl -fsSL --retry 3 -o /tmp/xurl.tar.gz "https://github.com/xdevplatform/xurl/releases/download/${XURL_VERSION}/xurl_Linux_x86_64.tar.gz"
+          echo "${XURL_SHA256}  /tmp/xurl.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar xzf /tmp/xurl.tar.gz -C "$HOME/.local/bin" xurl
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Log in to xurl with OAuth 1.0a
+      - name: Log in to xurl
+        if: env.ACTIVE == 'true'
         run: xurl auth oauth1 --consumer-key "$X_API_KEY" --consumer-secret "$X_API_KEY_SECRET" --access-token "$X_ACCESS_TOKEN" --token-secret "$X_ACCESS_TOKEN_SECRET"
-        # Stored under Settings > Secrets and variables > Actions > Secrets
         env:
           X_API_KEY: ${{ secrets.X_API_KEY }}
           X_API_KEY_SECRET: ${{ secrets.X_API_KEY_SECRET }}
           X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
           X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
 
+      # Declined posts, saved drafts, triage scores and Grok spend carry over from run to run
+      - name: Load state from the last run
+        if: env.ACTIVE == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            refusals.json
+            drafts.json
+            triage_scores.json
+            spend.jsonl
+          key: writer-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: writer-state-
+
       - name: Run the writer
+        if: env.ACTIVE == 'true'
         run: |
-          ARGS="--num-posts ${NUM_POSTS} --concurrency ${CONCURRENCY}"
+          ARGS="--budget-usd ${RUN_BUDGET_USD} --daily-budget-usd ${DAILY_BUDGET_USD}"
           if [ "${DRY_RUN}" = "true" ]; then ARGS="$ARGS --dry-run"; fi
-          uv run src/main.py $ARGS
+          uv run --no-sync src/daily_run.py $ARGS
         env:
-          # Scheduled runs have no inputs, so they use the defaults after ||
-          NUM_POSTS: ${{ inputs.num_posts || '10' }}
-          CONCURRENCY: ${{ inputs.concurrency || '1' }}
           DRY_RUN: ${{ inputs.dry_run || false }}
-          # Secret, stored under Settings > Secrets and variables > Actions > Secrets
+          RUN_BUDGET_USD: ${{ vars.RUN_BUDGET_USD || '0.75' }}
+          DAILY_BUDGET_USD: ${{ vars.DAILY_BUDGET_USD || '7' }}
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
-          # Variable, stored under Settings > Secrets and variables > Actions > Variables.
-          # Leave it unset (or "true") until X admits your writer, then set it to "false".
-          TEST_MODE: ${{ vars.TEST_MODE || 'true' }}
+          X_AUTH: oauth1
+          TEST_MODE: "false"  # X admitted the writer on 30 Nov 2026
+          PYTHONUNBUFFERED: "1"
+
+      - name: Save state for the next run
+        if: always() && env.ACTIVE == 'true' && hashFiles('spend.jsonl') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            refusals.json
+            drafts.json
+            triage_scores.json
+            spend.jsonl
+          key: writer-state-${{ github.run_id }}-${{ github.run_attempt }}

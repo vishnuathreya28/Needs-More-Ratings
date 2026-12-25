@@ -12,6 +12,13 @@ Template:
 - Next:
 ```
 
+## 2026-12-24
+- Results / numbers: Leaderboard: #43 of 66, 1 CRH, 0 CRNH, 26 notes. 14 notes since 17 Dec; 13 of 27 submission attempts hit a post that was already full.
+- Issue: The laptop schedule had three gaps of 20 to 28 hours (20 to 24 Dec) and runs cut off midway. Most posts were left unresearched at $0.50 per run.
+- Done: Scheduled the writer on GitHub Actions, every 2 hours, $0.75 per run and $7 per rolling 24 hours. It logs in with OAuth 1.0a (`X_AUTH=oauth1`), which X now retires on 2027-03-31, not 2027-01-31. State carries over in the Actions cache.
+- Done: A run fails visibly if no Grok call succeeds. Each run prints the note count for the scoring week (35 needed).
+- Next: Add the five repository secrets, do one dry run, then disable the Windows task.
+
 ## 2026-12-17
 - Results / numbers: Official scoring so far: 12 notes (9 on 12 Dec, 1 each on 13, 14, 16 Dec), 0 CRH, 0 CRNH. 7 of 19 submission attempts were refused because the post already had the maximum number of AI notes, some on posts under 4 hours old. The 17 Dec run was cut off before submitting; 15 Dec has no logged run.
 - Done: Triage before research (`src/note_writer/triage.py`): one no-search Grok call per 20 posts scores them, the best are researched first. It drops posts only if `src/triage_backtest.py` meets the roadmap bar (keeps 90% of drafts, skips 30% of posts). Tested with stubs only; the real backtest has not run yet.

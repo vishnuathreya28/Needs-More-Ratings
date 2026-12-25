@@ -241,11 +241,10 @@ The repo includes a GitHub Actions workflow, `.github/workflows/community_note_w
    - `X_ACCESS_TOKEN_SECRET`
    - `XAI_API_KEY`
 2. **Check that Actions are on.** Open the **Actions** tab. If GitHub asks you to enable workflows, click the button to enable them.
-3. **Run it once by hand.** Open **Actions > Starter AI Note Writer > Run workflow**. You can set the number of posts, the concurrency, and whether to do a dry run. Check **dry run** the first time.
-4. **Read the output.** Click the run, then the **write\_notes** job, then the **Run the writer** step. The output is the same as in step A.3.
-5. **(Optional) Run on a schedule.** In `.github/workflows/community_note_writer.yaml`, remove the `#` in front of the two `schedule` lines, then commit and push. The example runs every 6 hours.
+3. **Run it once by hand.** Open **Actions > Community note writer > Run workflow** and leave **dry run** checked.
+4. **Read the output.** Click the run, then the **write\_notes** job, then the **Run the writer** step.
 
-The workflow always runs in test mode unless you add a repository variable named `TEST_MODE` with the value `false`, on the **Variables** tab of the same settings page. Add it only after X admits your writer.
+It then runs live every 2 hours until 5 Feb 2027 (`src/daily_run.py`), within $0.75 of Grok per run and $7 per rolling 24 hours. To change the limits, add the repository variables `RUN_BUDGET_USD` and `DAILY_BUDGET_USD`. Do not run the Windows schedule at the same time: the two do not share spend or saved drafts.
 
 ## Improve your writer and earn admission!
 

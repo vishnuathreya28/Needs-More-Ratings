@@ -1,12 +1,16 @@
 import json
+import os
 import re
 import subprocess
 import threading
 import time
 from typing import Any, Dict, List
 
-# X stops accepting OAuth 1.0a on 2027-01-31, so every call uses the OAuth 2.0 login (`xurl auth oauth2`).
-AUTH = ["--auth", "oauth2"]
+# On a computer: OAuth 2.0 login (`xurl auth oauth2`). On GitHub Actions: X_AUTH=oauth1, because OAuth 2.0 refresh
+# tokens change on every use and each cloud run starts on an empty machine. X retires OAuth 1.0a on 2027-03-31
+# (docs.x.com, checked 2026-12-24), after official scoring ends.
+def auth_type() -> str:
+    return os.getenv("X_AUTH", "oauth2").strip().lower() or "oauth2"
 
 # OAuth 2.0 refresh tokens work only once. Parallel workers must not refresh at the same moment, or one of
 # them uses a spent refresh token and the saved login breaks. `xurl token` refreshes only when needed, so
@@ -21,6 +25,8 @@ NOT_LOGGED_IN = (
 
 def ensure_token() -> None:
     """Refresh the OAuth 2.0 access token if it has expired, one caller at a time. Never opens a browser."""
+    if auth_type() != "oauth2":
+        return  # OAuth 1.0a keys do not expire, so there is nothing to refresh
     with _token_lock:
         result = subprocess.run(["xurl", "token"], text=True, capture_output=True)
     if result.returncode != 0:
@@ -30,7 +36,7 @@ def ensure_token() -> None:
 def _with_auth(cmd: List[str]) -> List[str]:
     if cmd[:1] != ["xurl"] or "--auth" in cmd:
         return cmd
-    return cmd[:1] + AUTH + cmd[1:]
+    return cmd[:1] + ["--auth", auth_type()] + cmd[1:]
 
 # Statuses worth another try. 401 is not one: a 401 seen on 2026-12-01 was a bad pagination request, not a blip.
 RETRY_STATUSES = {429, 500, 502, 503, 504}
